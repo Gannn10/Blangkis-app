@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:blangkis_app/services/auth_service.dart';
-import 'package:shared_preferences/shared_preferences.dart'; 
 
 class UpdateUserPasswordScreen extends StatefulWidget {
   const UpdateUserPasswordScreen({super.key});
@@ -13,52 +12,73 @@ class _UpdateUserPasswordScreenState extends State<UpdateUserPasswordScreen> {
   final AuthService _authService = AuthService();
   final _formKey = GlobalKey<FormState>();
   
-  final TextEditingController _userController = TextEditingController();
+  final TextEditingController _emailDisplayController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
+  final _namaController = TextEditingController();
+  final _alamatController = TextEditingController();
+  
+  bool _isLoading = false;
 
   @override
   void initState() {
     super.initState();
-    _loadCurrentCredentials();
+    _loadCurrentData(); 
   }
 
-  //  untuk memuat data yang tersimpan 
-  void _loadCurrentCredentials() async {
-    final prefs = await SharedPreferences.getInstance();
-
-    String storedUser = prefs.getString('username') ?? '';
-    String storedPass = prefs.getString('password') ?? '';
-
-    if (mounted) {
+  // Membaca data profil yang sudah tersimpan di metadata
+  void _loadCurrentData() {
+    final user = _authService.currentUser;
+    if (user != null) {
       setState(() {
-        _userController.text = storedUser;
-        _passwordController.text = storedPass;
+        _emailDisplayController.text = user.email ?? '';
+        // Load data dari metadata jika tersedia
+        _namaController.text = user.userMetadata?['full_name'] ?? '';
+        _alamatController.text = user.userMetadata?['address'] ?? '';
       });
     }
   }
 
-  void _updateUser() async {
+  void _doUpdate() async {
     if (_formKey.currentState!.validate()) {
-      String newUser = _userController.text;
-      String newPassword = _passwordController.text;
+      setState(() => _isLoading = true);
 
-      //  untuk menyimpan perubahan ke sharedpreferences
-      await _authService.updateCredentials(newUser, newPassword);
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('User dan Password berhasil diperbarui!')),
+      try {
+        // 1. Update Password jika diisi
+        if (_passwordController.text.isNotEmpty) {
+          if (_passwordController.text.length < 6) throw 'Password minimal 6 karakter';
+          await _authService.updatePassword(_passwordController.text);
+        }
+        
+        // 2. Simpan Nama & Alamat ke Metadata Supabase
+        await _authService.updateUserData(
+          _namaController.text.trim(), 
+          _alamatController.text.trim()
         );
 
-        Navigator.of(context).pop(); 
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Profil berhasil diperbarui!'), backgroundColor: Colors.green),
+          );
+          Navigator.pop(context);
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Gagal Update: $e'), backgroundColor: Colors.red),
+          );
+        }
+      } finally {
+        if (mounted) setState(() => _isLoading = false);
       }
     }
   }
   
   @override
   void dispose() {
-    _userController.dispose();
+    _emailDisplayController.dispose();
     _passwordController.dispose();
+    _namaController.dispose();
+    _alamatController.dispose();
     super.dispose();
   }
 
@@ -67,6 +87,8 @@ class _UpdateUserPasswordScreenState extends State<UpdateUserPasswordScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Update User & Password'),
+        backgroundColor: Colors.brown,
+        foregroundColor: Colors.white,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20.0),
@@ -75,64 +97,66 @@ class _UpdateUserPasswordScreenState extends State<UpdateUserPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              const Text(
-                'Perbarui Kredensial Anda:',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              TextField(
+                controller: _emailDisplayController,
+                readOnly: true,
+                decoration: const InputDecoration(
+                  labelText: 'Email Akun (Tidak bisa diubah)',
+                  filled: true,
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.email),
+                ),
               ),
-              const SizedBox(height: 20),
-
+              const SizedBox(height: 25),
+              
+              const Text("PENGATURAN PROFIL", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
+              const Divider(),
+              
+              TextFormField(
+                controller: _namaController,
+                decoration: const InputDecoration(
+                  labelText: 'Nama Lengkap',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.person),
+                ),
+                validator: (val) => val!.isEmpty ? 'Nama tidak boleh kosong' : null,
+              ),
+              const SizedBox(height: 15),
 
               TextFormField(
-                controller: _userController,
-                decoration: InputDecoration(
-                  labelText: 'Username Baru',
-                  hintText: 'Masukkan username baru',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  prefixIcon: const Icon(Icons.person_outline),
+                controller: _alamatController,
+                decoration: const InputDecoration(
+                  labelText: 'Alamat Pengiriman',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.home),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Username tidak boleh kosong';
-                  }
-                  return null;
-                },
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 25),
+
+              const Text("KEAMANAN", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.brown)),
+              const Divider(),
 
               TextFormField(
                 controller: _passwordController,
                 obscureText: true,
-                decoration: InputDecoration(
-                  labelText: 'Password Baru',
-                  hintText: 'Masukkan password baru',
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                  prefixIcon: const Icon(Icons.lock_outline),
+                decoration: const InputDecoration(
+                  labelText: 'Ganti Password Baru',
+                  hintText: 'Kosongkan jika tidak ingin ganti',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.lock_reset),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Password tidak boleh kosong';
-                  }
-                  return null;
-                },
               ),
               const SizedBox(height: 30),
 
               ElevatedButton(
-                onPressed: _updateUser,
+                onPressed: _isLoading ? null : _doUpdate,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.blue.shade800,
+                  backgroundColor: Colors.brown,
                   padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
-                child: const Text('UPDATE', style: TextStyle(color: Colors.white, fontSize: 18)),
-              ),
-              const SizedBox(height: 10),
-
-              TextButton(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                },
-                child: const Text('Batal', style: TextStyle(fontSize: 16)),
+                child: _isLoading 
+                  ? const CircularProgressIndicator(color: Colors.white)
+                  : const Text('SIMPAN SEMUA PERUBAHAN', style: TextStyle(color: Colors.white)),
               ),
             ],
           ),

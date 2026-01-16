@@ -1,7 +1,5 @@
-
 import 'package:flutter/material.dart';
 import 'package:blangkis_app/screens/login_screen.dart'; 
-import 'package:blangkis_app/screens/register_screen.dart'; 
 import 'package:blangkis_app/screens/dashboard_screen.dart'; 
 import 'package:blangkis_app/services/auth_service.dart'; 
 import 'dart:async';
@@ -19,27 +17,25 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    _checkRegistrationStatus();
+    _checkSession();
   }
 
-  void _checkRegistrationStatus() async {
+  void _checkSession() async {
+    // 1. Tunda 3 detik untuk menampilkan logo
     await Future.delayed(const Duration(seconds: 3));
-
-    final bool isSessionActive = await _authService.isUserLoggedIn(); // Cek Sesi Aktif
+    final bool isSessionActive = _authService.isUserLoggedIn;
     
-    if (isSessionActive) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const DashboardScreen()),
-      );
-    } else {
-
-      final bool isRegistered = await _authService.isUserRegistered();
-
-      Widget nextScreen = isRegistered ? const LoginScreen() : const RegisterScreen(); 
-      
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => nextScreen),
-      );
+    if (mounted) {
+      if (isSessionActive) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (context) => const DashboardScreen()),
+        );
+      } else {
+        // Jika tidak ada sesi, langsung ke Login
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
+        );
+      }
     }
   }
 
@@ -62,11 +58,11 @@ class _SplashScreenState extends State<SplashScreen> {
             ),
             const Text('di'), 
             const Text(
-              'Blangkis (Blankon Pakis)', 
-              style: TextStyle(fontSize: 30, color: Colors.blue, fontWeight: FontWeight.w900),
+              'Blangkon Pakis', 
+              style: TextStyle(fontSize: 30, color: Colors.brown, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 50),
-            const CircularProgressIndicator(color: Colors.blue),
+            const CircularProgressIndicator(color: Colors.brown),
           ],
         ),
       ),

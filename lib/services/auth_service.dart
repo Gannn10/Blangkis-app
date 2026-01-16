@@ -1,61 +1,79 @@
-// File: lib/services/auth_service.dart
-
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 class AuthService {
-  static const _keyUsername = 'username';
-  static const _keyPassword = 'password';
-  static const _keyIsLoggedIn = 'isLoggedIn'; 
+  final SupabaseClient _supabase = Supabase.instance.client;
 
-  // Cek data 
-  Future<bool> isUserRegistered() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.containsKey(_keyUsername);
-  }
+  bool get isUserLoggedIn => _supabase.auth.currentSession != null;
 
-  // Cek  sesi aktif
-  Future<bool> isUserLoggedIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_keyIsLoggedIn) ?? false;
-  }
-  
-  //  untuk set status sesi
-  Future<void> _setLoggedIn(bool value) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyIsLoggedIn, value);
-  }
+  User? get currentUser => _supabase.auth.currentUser;
 
-  // Register
-  Future<void> registerUser(String username, String password) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyUsername, username);
-    await prefs.setString(_keyPassword, password);
-  }
+  String get currentUserRole => currentUser?.userMetadata?['role'] ?? 'user';
 
-  // Login User
-  Future<bool> loginUser(String username, String password) async {
-    final prefs = await SharedPreferences.getInstance();
-    final storedUsername = prefs.getString(_keyUsername);
-    final storedPassword = prefs.getString(_keyPassword);
+  Stream<User?> get authStateChanges => 
+    _supabase.auth.onAuthStateChange.map((data) => data.session?.user);
 
-    final success = username == storedUsername && password == storedPassword;
-    
-    if (success) {
-      await _setLoggedIn(true);
+  String _getRedirectUrl() {
+    if (kIsWeb) {
+      return '${Uri.base.origin}/';
+    } else {
+      return 'io.supabase.blangkis://login-callback/';
     }
-    
-    return success;
   }
-  
-  // Logout User 
+
+  Future<AuthResponse> registerUser(String email, String password, String fullName) async {
+    return await _supabase.auth.signUp(
+      email: email,
+      password: password,
+      data: {
+        'full_name': fullName,
+        'role': 'user',
+      },
+    );
+  }
+
+  Future<AuthResponse> loginUser(String email, String password) async {
+    return await _supabase.auth.signInWithPassword(
+      email: email,
+      password: password,
+    );
+  }
+
+  Future<void> loginWithGoogle() async {
+    final redirectUrl = _getRedirectUrl();
+    await _supabase.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: redirectUrl,
+    );
+  }
+
+  Future<void> loginWithFacebook() async {
+    final redirectUrl = _getRedirectUrl();
+    await _supabase.auth.signInWithOAuth(
+      OAuthProvider.facebook,
+      redirectTo: redirectUrl,
+    );
+  }
+
   Future<void> logoutUser() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove(_keyIsLoggedIn); 
+    await _supabase.auth.signOut();
   }
-  //  Update User & Password
-  Future<void> updateCredentials(String newUsername, String newPassword) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyUsername, newUsername);
-    await prefs.setString(_keyPassword, newPassword);
+
+  Future<void> updatePassword(String newPassword) async {
+    await _supabase.auth.updateUser(
+      UserAttributes(password: newPassword),
+    );
+  }
+
+  // UPDATE: Sekarang mendukung Nama Lengkap dan Alamat
+  Future<void> updateUserData(String fullName, String address) async {
+    await _supabase.auth.updateUser(
+      UserAttributes(
+        data: {
+          'full_name': fullName,
+          'address': address,
+        },
+      ),
+    );
   }
 }

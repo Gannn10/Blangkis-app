@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:fluttertoast/fluttertoast.dart';
+import 'package:intl/intl.dart';
 import 'package:blangkis_app/services/product_service.dart';
 import 'package:blangkis_app/models/product_model.dart';
 import 'package:blangkis_app/screens/product_detail_screen.dart';
 import 'package:blangkis_app/screens/payment_form_screen.dart';
 import 'package:blangkis_app/services/auth_service.dart';
-import 'package:blangkis_app/screens/login_screen.dart'; 
-import 'package:blangkis_app/screens/menu/call_center_screen.dart'; 
-import 'package:blangkis_app/screens/menu/sms_center_screen.dart'; 
-import 'package:blangkis_app/screens/menu/maps_screen.dart'; 
-import 'package:blangkis_app/screens/menu/update_user_password_screen.dart'; 
+import 'package:blangkis_app/screens/login_screen.dart';
+import 'package:blangkis_app/screens/menu/call_center_screen.dart';
+import 'package:blangkis_app/screens/menu/sms_center_screen.dart';
+import 'package:blangkis_app/screens/menu/maps_screen.dart';
+import 'package:blangkis_app/screens/menu/update_user_password_screen.dart';
+import 'package:blangkis_app/screens/menu/history_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -18,74 +21,74 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  final AuthService _authService = AuthService(); 
-  List<Product> products = ProductService.getProducts(); 
-  double totalJual = 0.0; 
+  final AuthService _authService = AuthService();
+  final ProductService _productService = ProductService();
+  double totalJual = 0.0;
 
-  // proses penjualan 
-  void _addToTotalJual(double price) {
-    setState(() {
-      totalJual += price;
-    });
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Produk ditambahkan! Total: Rp ${totalJual.toStringAsFixed(2)}')),
+  // Warna Tema Konsisten
+  final Color _primaryColor = const Color(0xFF5D4037);
+
+  String _formatRupiah(double amount) {
+    final formatter = NumberFormat.currency(
+      locale: 'id_ID',
+      symbol: 'Rp ',
+      decimalDigits: 0,
     );
+    return formatter.format(amount);
   }
 
-  //  Total Penjualan form pembayaran
   void _navigateToPayment() {
     if (totalJual > 0) {
       Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (context) => PaymentFormScreen(totalTransaksi: totalJual), 
+          builder: (context) => PaymentFormScreen(totalTransaksi: totalJual),
         ),
       ).then((_) {
-        setState(() {
-          totalJual = 0.0;
-        });
+        setState(() => totalJual = 0.0);
       });
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Total Penjualan masih nol. Silakan tambahkan produk.')),
+      Fluttertoast.showToast(
+        msg: "Keranjang kosong. Pilih produk dulu!",
+        gravity: ToastGravity.CENTER, // Pindah ke tengah biar jelas
+        backgroundColor: Colors.orange,
       );
     }
+  }
+
+  void _addToTotalJual(double price) {
+    setState(() {
+      totalJual += price;
+    });
+    // PERBAIKAN: Pindah ke ATAS (TOP) agar tidak menutupi tombol bayar
+    Fluttertoast.showToast(
+      msg: "+ ${_formatRupiah(price)}",
+      toastLength: Toast.LENGTH_SHORT,
+      gravity: ToastGravity.TOP, // <--- PINDAH KE ATAS
+      backgroundColor: Colors.green.shade700, // Warna hijau sesuai request
+      textColor: Colors.white,
+      fontSize: 14,
+    );
   }
 
   void _onMenuItemSelected(String value) async {
     Widget? screen;
     switch (value) {
-      case 'call':
-        screen = const CallCenterScreen();
-        break;
-      case 'sms':
-        screen = const SmsCenterScreen();
-        break;
-      case 'maps':
-        screen = const MapsScreen();
-        break;
-      case 'update':
-        screen = const UpdateUserPasswordScreen();
-        break;
-      case 'logout': 
-        await _authService.logoutUser(); 
-        
+      case 'call': screen = const CallCenterScreen(); break;
+      case 'sms': screen = const SmsCenterScreen(); break;
+      case 'maps': screen = const MapsScreen(); break;
+      case 'history': screen = const HistoryScreen(); break;
+      case 'update': screen = const UpdateUserPasswordScreen(); break;
+      case 'logout':
+        await _authService.logoutUser();
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Anda berhasil Logout.')),
-          );
           Navigator.of(context).pushAndRemoveUntil(
             MaterialPageRoute(builder: (context) => const LoginScreen()),
-            (Route<dynamic> route) => false, 
+            (route) => false,
           );
         }
-        return; 
-        
-      default:
         return;
     }
-    
-    // menu lainnya
-    if (screen != null) {
+    if (screen != null && mounted) {
       Navigator.of(context).push(MaterialPageRoute(builder: (context) => screen!));
     }
   }
@@ -94,110 +97,192 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Katalog Produk Blangkis'),
-  
-        backgroundColor: const Color.fromARGB(237, 94, 44, 0), 
-        foregroundColor: Colors.white, 
+        title: const Text('Katalog Blangkis', style: TextStyle(fontWeight: FontWeight.bold)),
+        backgroundColor: _primaryColor,
+        foregroundColor: Colors.white,
+        elevation: 0,
         actions: [
-          // Menu kanan atas 
+          // MENU DENGAN IKON HAMBURGER (GARIS 3)
           PopupMenuButton<String>(
-            onSelected: _onMenuItemSelected, 
-            itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
-              
-              const PopupMenuItem<String>(value: 'call', child: Text('Call Center')), 
-              const PopupMenuItem<String>(value: 'sms', child: Text('SMS Center')), 
-              const PopupMenuItem<String>(value: 'maps', child: Text('Lokasi/Maps')), 
-              const PopupMenuItem<String>(value: 'update', child: Text('Update User & Password')), 
-              const PopupMenuDivider(), 
-              const PopupMenuItem<String>(value: 'logout', child: Text('Logout', style: TextStyle(color: Colors.red))), 
-            ],
-          ),
-        ],
-      ),
-      body: Stack(
-        children: [
-          // Dashboard katalog produk 
-          GridView.builder(
-            padding: const EdgeInsets.only(left: 10.0, right: 10.0, top: 10.0, bottom: 80.0), 
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2, 
-              crossAxisSpacing: 10.0,
-              mainAxisSpacing: 10.0,
-              childAspectRatio: 0.75,
-            ),
-            itemCount: products.length,
-            itemBuilder: (context, index) {
-              final product = products[index];
-              return Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    // Area Gambar Produk (Aksi: menambah Total Jual)
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => _addToTotalJual(product.price), 
-                        child: Container(
-                          color: Colors.grey.shade200, 
-                          child: product.imageUrl.isNotEmpty 
-                              ? Image.asset(
-                                  product.imageUrl, // Menampilkan gambar dari asset
-                                  fit: BoxFit.cover,
-                                )
-                              : const Center(child: Icon(Icons.error, color: Colors.red)), // Placeholder
-                        ),
-                      ),
-                    ),
-                    // Area Nama Produk (Aksi: melihat Deskripsi)
-                    Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          InkWell(
-                            onTap: () {
-                              // Tampilkan deskripsi produk
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => ProductDetailScreen(product: product),
-                                ),
-                              );
-                            },
-                            child: Text(
-                              product.name, 
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                            ),
-                          ),
-                          Text('Rp ${product.price.toStringAsFixed(2)}', style: const TextStyle(color: Colors.green)), 
-                        ],
-                      ),
-                    ),
+            icon: const Icon(Icons.menu, size: 28), 
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+            offset: const Offset(0, 50),
+            onSelected: _onMenuItemSelected,
+            itemBuilder: (context) => [
+              _buildPopupItem('call', 'Call Center', Icons.phone),
+              _buildPopupItem('sms', 'SMS Penjual', Icons.sms),
+              _buildPopupItem('maps', 'Lokasi Agen', Icons.location_on),
+              _buildPopupItem('history', 'Riwayat Belanja', Icons.history),
+              _buildPopupItem('update', 'Ganti Password', Icons.lock_reset),
+              const PopupMenuDivider(),
+              const PopupMenuItem(
+                value: 'logout',
+                child: Row(
+                  children: [
+                    Icon(Icons.logout, color: Colors.red),
+                    SizedBox(width: 12),
+                    Text('Keluar', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
                   ],
                 ),
-              );
-            },
+              ),
+            ],
           ),
+          const SizedBox(width: 10),
+        ],
+      ),
+      body: Column(
+        children: [
+          Expanded(
+            child: FutureBuilder<List<Product>>(
+              future: _productService.getProducts(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) return Center(child: Text("Error: ${snapshot.error}"));
 
-          // Bagian total penjualana
-          Align(
-            alignment: Alignment.bottomCenter,
-            child: InkWell(
-              onTap: _navigateToPayment, 
-              child: Container(
-                padding: const EdgeInsets.all(15.0),
-                width: double.infinity,
-                color: const Color.fromARGB(255, 145, 97, 0), 
-                child: Text(
-                  'Total Penjualan: Rp ${totalJual.toStringAsFixed(2)}', 
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
+                final products = snapshot.data ?? [];
+                return GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    childAspectRatio: 0.72,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
                   ),
+                  itemCount: products.length,
+                  itemBuilder: (context, index) {
+                    final product = products[index];
+                    return Card(
+                      elevation: 3,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(15),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => ProductDetailScreen(
+                                product: product,
+                                onAddToCart: _addToTotalJual, 
+                              ),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: ClipRRect(
+                                borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                                child: Image.network(
+                                  product.imageUrl,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                  errorBuilder: (c, e, s) => Container(
+                                    color: Colors.grey.shade200,
+                                    child: const Icon(Icons.broken_image, size: 40, color: Colors.grey),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.all(10.0),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    product.name,
+                                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(
+                                        _formatRupiah(product.price),
+                                        style: TextStyle(color: _primaryColor, fontWeight: FontWeight.w900),
+                                      ),
+                                      
+                                      // TOMBOL KERANJANG KECIL
+                                      InkWell(
+                                        onTap: () => _addToTotalJual(product.price),
+                                        child: Container(
+                                          padding: const EdgeInsets.all(6),
+                                          decoration: BoxDecoration(
+                                            color: _primaryColor.withOpacity(0.1), 
+                                            shape: BoxShape.circle
+                                          ),
+                                          child: Icon(Icons.shopping_cart, size: 20, color: _primaryColor),
+                                        ),
+                                      )
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+          
+          // FOOTER PEMBAYARAN (Sekarang aman dari notifikasi)
+          GestureDetector(
+            onTap: _navigateToPayment,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 15),
+              decoration: BoxDecoration(
+                color: _primaryColor,
+                boxShadow: [
+                  BoxShadow(color: Colors.black.withOpacity(0.2), blurRadius: 10, offset: const Offset(0, -2))
+                ],
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              child: SafeArea(
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text("Total Pembayaran", style: TextStyle(color: Colors.white70, fontSize: 12)),
+                        Text(_formatRupiah(totalJual), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 20)),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text("Bayar Sekarang", style: TextStyle(color: _primaryColor, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  PopupMenuItem<String> _buildPopupItem(String value, String text, IconData icon) {
+    return PopupMenuItem(
+      value: value,
+      child: Row(
+        children: [
+          Icon(icon, color: _primaryColor, size: 22),
+          const SizedBox(width: 12),
+          Text(text, style: const TextStyle(fontWeight: FontWeight.w500)),
         ],
       ),
     );

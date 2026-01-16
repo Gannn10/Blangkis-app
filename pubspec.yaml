@@ -1,38 +1,73 @@
 name: blangkis_app
-description: "A new Flutter project."
+description: "Aplikasi UMKM Blangkis - Desa Pakis"
 
-publish_to: 'none' 
-
+publish_to: 'none'
 
 version: 1.0.0+1
 
 environment:
   sdk: ^3.9.2
 
-
 dependencies:
   flutter:
     sdk: flutter
-  url_launcher: ^6.1.10
+  
+  # UI & Icons
   cupertino_icons: ^1.0.8
+  
+  # State Management & Storage
   shared_preferences: ^2.2.2
+  
+  # Networking
+  http: ^1.2.0
+  dio: ^5.4.0
+  
+  # Configuration
+  flutter_dotenv: ^5.1.0
+  
+  # Backend & Auth
+  supabase_flutter: ^2.0.0
+  google_sign_in: ^6.2.1
+  flutter_facebook_auth: ^7.0.1
+  
+  # PDF & Documents
+  pdf: ^3.10.8
+  printing: ^5.11.0
+  
+  # Media
+  image_picker: ^1.0.4
+  
+  # Utilities
+  intl: ^0.19.0
+  fluttertoast: ^8.2.8
+  excel: ^4.0.6
+  url_launcher: ^6.2.5
+  
+  # Payment Gateway - GUNAKAN VERSI STABIL
+  midtrans_sdk: 1.0.0
+  dropdown_search: ^5.0.6
+  webview_flutter: ^4.13.1
+  path_provider: ^2.1.5
+  open_file: ^3.5.11
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_launcher_icons: "^0.13.1"
-  flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.13.1
+  flutter_lints: ^3.0.0
 
+# HAPUS dependency_overrides - ini yang bikin konflik!
+# dependency_overrides:
+#   midtrans_sdk: 1.1.0
 
 flutter_icons:
   android: "launcher_icon"
   ios: true
-  image_path: "assets/logo_blangkis.png" 
+  image_path: "assets/logo_blangkis.png"
   min_sdk_android: 21
 
-
 flutter:
-
   uses-material-design: true
   assets:
     - assets/
+    - .env
